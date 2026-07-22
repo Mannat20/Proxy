@@ -1,0 +1,5 @@
+streamlit
+openai
+elevenlabs
+python-dotenv
+pymongo[srv]==3.12
