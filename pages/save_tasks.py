@@ -1,8 +1,9 @@
 import streamlit as st
 import time
 from aiagent import agentic_save
+from ui_theme import inject_theme
 def page_tasks():
-    st.set_page_config(page_title='Agentic Chat UI')
+    inject_theme()
     st.subheader('Write a Task to Delegate')
     
     if 'messages' not in st.session_state:
@@ -30,7 +31,8 @@ def page_tasks():
         input_list = [
             {"role": "user", "content": user_input}
         ]
-        result=agentic_save(input_list=input_list)
+        with st.spinner('Thinking...'):
+            result=agentic_save(input_list=input_list)
         message = {
             'role': 'assistant',
             'content': result
