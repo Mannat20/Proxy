@@ -1,7 +1,13 @@
 from pymongo import MongoClient
 from pymongo.server_api import ServerApi
-from config import MONGODB_URI
+from config import MONGODB_URI,DB_Name
 import json
+import datetime
+
+mongodb_client=MongoClient(MONGODB_URI, server_api=ServerApi('1'))
+db=mongodb_client[DB_Name]
+tasks_collection=db['tasks']
+contacts_collection=db['contacts']
 class DBHelper:
 
     def __init__(self, db_name='delegate_ai'):
@@ -17,9 +23,11 @@ class DBHelper:
     def save(self, document):
        inserted_id = self.collection.insert_one(document)
        print('[DBHelper] Document Saved. Id is:', inserted_id)
+       return inserted_id
     def save_many(self, documents):
         inserted_id = self.collection.insert_many(documents)
         print('[DBHelper] Documents Saved.')
+        return inserted_id
     
     # retrieve can be anyname of your choice eg: fetch, query
     def retrieve(self, condition=None):
@@ -40,11 +48,13 @@ class DBHelper:
             }
         )
         print('[DBHelper] Document Updated', result)
+        return result
 
 
     def delete(self, condition):
         result = self.collection.delete_one(condition)
         print('[DBHelper] Document Deleted', result)
+        return result
 
 # Function to save contacts
 def save_contacts():
@@ -58,3 +68,130 @@ def save_contacts():
     db_helper.select_collection('contacts')
     db_helper.save_many(contacts_to_save)
     print('contacts saved successfully.')
+
+
+
+# Contact CRUD — backs "CRUD operations for contacts"
+# ---------------------------------------------------------------------------
+
+def upsert_contact(name, phone):
+    """Create a contact, or update its phone number if the name already exists."""
+    name = name.strip().lower()
+    existing = contacts_collection.find_one({'name': name})
+    if existing:
+        contacts_collection.update_one({'name': name}, {'$set': {'phone': phone}})
+        return 'updated'
+    contacts_collection.insert_one({'name': name, 'phone': phone})
+    return 'created'
+
+
+def get_contact(name):
+    return contacts_collection.find_one({'name': name.strip().lower()})
+
+
+def delete_contact(name):
+    result = contacts_collection.delete_one({'name': name.strip().lower()})
+    return result.deleted_count > 0
+
+
+def list_contacts():
+    return list(contacts_collection.find())
+
+
+def count_contacts():
+    return contacts_collection.count_documents({})
+
+
+
+# Task queries — backs natural-language date & status filters
+# ---------------------------------------------------------------------------
+
+VALID_STATUSES = {'pending', 'calling', 'completed', 'failed'}
+VALID_ACTIONS = {'call', 'email', 'message', 'others'}
+VALID_DATE_FILTERS = {'today', 'yesterday', 'this_week', 'last_week', 'this_month', 'all'}
+
+
+def _date_range_for(date_filter):
+    """Return (start, end) datetimes for a named relative period. None means no filter."""
+    if not date_filter or date_filter == 'all':
+        return None
+
+    now = datetime.datetime.now()
+    today_start = datetime.datetime(now.year, now.month, now.day)
+
+    if date_filter == 'today':
+        return today_start, today_start + datetime.timedelta(days=1)
+
+    if date_filter == 'yesterday':
+        start = today_start - datetime.timedelta(days=1)
+        return start, today_start
+
+    if date_filter == 'this_week':
+        start = today_start - datetime.timedelta(days=today_start.weekday())
+        return start, start + datetime.timedelta(days=7)
+
+    if date_filter == 'last_week':
+        this_week_start = today_start - datetime.timedelta(days=today_start.weekday())
+        start = this_week_start - datetime.timedelta(days=7)
+        return start, this_week_start
+
+    if date_filter == 'this_month':
+        start = datetime.datetime(now.year, now.month, 1)
+        if now.month == 12:
+            end = datetime.datetime(now.year + 1, 1, 1)
+        else:
+            end = datetime.datetime(now.year, now.month + 1, 1)
+        return start, end
+
+    return None
+
+
+def get_tasks(status=None, action=None, date_filter=None, name=None, date_field='created_at'):
+    """Fetch tasks matching optional status / action / relative-date / contact-name filters."""
+    query = {}
+
+    if status and status != 'all':
+        query['status'] = status
+
+    if action and action != 'all':
+        query['action'] = action
+
+    if name:
+        query['name'] = {'$regex': f'^{name.strip()}$', '$options': 'i'}
+
+    date_range = _date_range_for(date_filter)
+    if date_range:
+        start, end = date_range
+        query[date_field] = {'$gte': start, '$lt': end}
+
+    return list(tasks_collection.find(query).sort('created_at', -1))
+
+
+def count_tasks(status=None, action=None, date_filter=None, name=None, date_field='created_at'):
+    query = {}
+
+    if status and status != 'all':
+        query['status'] = status
+    if action and action != 'all':
+        query['action'] = action
+    if name:
+        query['name'] = {'$regex': f'^{name.strip()}$', '$options': 'i'}
+
+    date_range = _date_range_for(date_filter)
+    if date_range:
+        start, end = date_range
+        query[date_field] = {'$gte': start, '$lt': end}
+
+    return tasks_collection.count_documents(query)
+
+
+def get_dashboard_metrics():
+    """Live counters shown on the dashboard (Task 4). Extend this dict to add new tiles."""
+    return {
+        'TOTAL CALLS': count_tasks(action='call'),
+        'TOTAL TASKS': count_tasks(),
+        'CALLS FAILED': count_tasks(action='call', status='failed'),
+        'TOTAL CONTACTS': count_contacts(),
+        'CALLS IN PROGRESS': count_tasks(action='call', status='calling'),
+        'CALLS COMPLETED': count_tasks(action='call', status='completed'),
+    }
