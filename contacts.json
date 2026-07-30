@@ -1,12 +1,16 @@
 {
     "contacts":[
         {
-            "name":"Dhir",
+            "name":"dhir",
             "phone":"+916239714116"
         },
         {
-            "name":"Jap",
+            "name":"jap",
             "phone":"+919115531237"
+        },
+        {
+            "name":"mannat",
+            "phone":"+917743058481"
         }
 
     ]
