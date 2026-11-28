@@ -1,10 +1,10 @@
 import streamlit as st
 from calleragent import fetch_conversation_status
 from ui_theme import inject_theme,metric_card_row,mode_badge
-from database import get_dashboard_metrics
+from database import get_dashboard_metrics,get_call_volume_by_day, get_status_breakdown
 from aiagent import agentic_save
 from scheduler import is_auto_calls_paused
-
+import pandas as pd 
 def page_dashboard():
     inject_theme()
     st.title('Dashboard')
@@ -15,7 +15,27 @@ def page_dashboard():
 
     if st.button('Refresh numbers'):
         st.rerun()
+        st.subheader('Call activity')
+    days = st.radio('Range', [7, 14, 30], index=1, horizontal=True,
+                    format_func=lambda d: f'Last {d} days')
+    chart_left, chart_right = st.columns([3, 2])
 
+    with chart_left:
+        st.caption('Calls created per day')
+        volume = pd.DataFrame(get_call_volume_by_day(days))
+        volume['date'] = pd.to_datetime(volume['date'])
+        if volume['Total'].sum() == 0:
+            st.info('No calls in this period yet.')
+        else:
+            st.line_chart(volume.set_index('date'), height=280)
+
+    with chart_right:
+        st.caption('Calls by status')
+        breakdown = get_status_breakdown(action='call')
+        if sum(breakdown.values()) == 0:
+            st.info('No tasks yet.')
+        else:
+            st.bar_chart(pd.DataFrame({'Tasks': breakdown}), height=280)
     st.divider()
     st.subheader('Ask Delegate AI')
 
