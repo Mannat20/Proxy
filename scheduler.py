@@ -19,7 +19,9 @@ def start_scheduler():
     )
     _scheduler.add_job(
         fetch_conversation_status, 'interval', seconds=20,
-        id='fetch_conversation_status', max_instances=1, coalesce=True
+        id='fetch_conversation_status', max_instances=1, coalesce=True,
+        replace_existing=True
+        
     )
     _scheduler.start()
 
