@@ -2,6 +2,7 @@ from pymongo import MongoClient
 from pymongo.server_api import ServerApi
 from config import MONGODB_URI,DB_Name
 import json
+import re
 import datetime
 
 mongodb_client=MongoClient(MONGODB_URI, server_api=ServerApi('1'))
@@ -146,44 +147,112 @@ def _date_range_for(date_filter):
     return None
 
 
-def get_tasks(status=None, action=None, date_filter=None, name=None, date_field='created_at'):
-    """Fetch tasks matching optional status / action / relative-date / contact-name filters."""
-    query = {}
+# def get_tasks(status=None, action=None, date_filter=None, name=None, date_field='created_at'):
+#     """Fetch tasks matching optional status / action / relative-date / contact-name filters."""
+#     query = {}
 
+#     if status and status != 'all':
+#         query['status'] = status
+
+#     if action and action != 'all':
+#         query['action'] = action
+
+#     if name:
+#         query['name'] = {'$regex': f'^{name.strip()}$', '$options': 'i'}
+
+#     date_range = _date_range_for(date_filter)
+#     if date_range:
+#         start, end = date_range
+#         query[date_field] = {'$gte': start, '$lt': end}
+
+#     return list(tasks_collection.find(query).sort('created_at', -1))
+
+
+# def count_tasks(status=None, action=None, date_filter=None, name=None, date_field='created_at'):
+#     query = {}
+
+#     if status and status != 'all':
+#         query['status'] = status
+#     if action and action != 'all':
+#         query['action'] = action
+#     if name:
+#         query['name'] = {'$regex': f'^{name.strip()}$', '$options': 'i'}
+
+#     date_range = _date_range_for(date_filter)
+#     if date_range:
+#         start, end = date_range
+#         query[date_field] = {'$gte': start, '$lt': end}
+
+#     return tasks_collection.count_documents(query)
+
+PRIORITY_RANK = {'high': 0, 'medium': 1, 'low': 2}
+VALID_PRIORITIES = set(PRIORITY_RANK)
+
+
+def normalize_priority(value, default='medium'):
+    value = (value or '').strip().lower()
+    return value if value in VALID_PRIORITIES else default
+
+
+def _build_task_query(status=None, action=None, date_filter=None, name=None,
+                      date_field='created_at', priority=None):
+    query = {}
     if status and status != 'all':
         query['status'] = status
-
     if action and action != 'all':
         query['action'] = action
-
     if name:
-        query['name'] = {'$regex': f'^{name.strip()}$', '$options': 'i'}
-
+        query['name'] = {'$regex': f'^{re.escape(name.strip())}$', '$options': 'i'}
+    if priority and priority != 'all':
+        if priority == 'medium':
+            query['$or'] = [{'priority': 'medium'}, {'priority': {'$exists': False}}]
+        else:
+            query['priority'] = priority
     date_range = _date_range_for(date_filter)
     if date_range:
         start, end = date_range
         query[date_field] = {'$gte': start, '$lt': end}
+    return query
 
+
+def get_tasks(status=None, action=None, date_filter=None, name=None, date_field='created_at',
+              priority=None, sort_by='newest'):
+    query = _build_task_query(status, action, date_filter, name, date_field, priority)
+    tasks = list(tasks_collection.find(query).sort('created_at', -1))
+    if sort_by == 'priority':
+        tasks.sort(key=lambda t: PRIORITY_RANK.get(t.get('priority', 'medium'), 1))
+    return tasks
+
+
+def count_tasks(status=None, action=None, date_filter=None, name=None, date_field='created_at',
+                priority=None):
+    query = _build_task_query(status, action, date_filter, name, date_field, priority)
+    return tasks_collection.count_documents(query)
+
+
+def find_tasks_by_ref(title=None, name=None):
+    query = {}
+    if title:
+        query['title'] = {'$regex': re.escape(title.strip()), '$options': 'i'}
+    if name:
+        query['name'] = {'$regex': f'^{re.escape(name.strip())}$', '$options': 'i'}
+    if not query:
+        return []
     return list(tasks_collection.find(query).sort('created_at', -1))
 
 
-def count_tasks(status=None, action=None, date_filter=None, name=None, date_field='created_at'):
-    query = {}
+def update_task_fields(task_id, set_fields, unset_fields=None):
+    update = {}
+    if set_fields:
+        update['$set'] = set_fields
+    if unset_fields:
+        update['$unset'] = {key: '' for key in unset_fields}
+    if update:
+        tasks_collection.update_one({'_id': task_id}, update)
 
-    if status and status != 'all':
-        query['status'] = status
-    if action and action != 'all':
-        query['action'] = action
-    if name:
-        query['name'] = {'$regex': f'^{name.strip()}$', '$options': 'i'}
 
-    date_range = _date_range_for(date_filter)
-    if date_range:
-        start, end = date_range
-        query[date_field] = {'$gte': start, '$lt': end}
-
-    return tasks_collection.count_documents(query)
-
+def delete_task_by_id(task_id):
+    return tasks_collection.delete_one({'_id': task_id}).deleted_count
 
 def get_dashboard_metrics():
     """Live counters shown on the dashboard (Task 4). Extend this dict to add new tiles."""
@@ -195,3 +264,27 @@ def get_dashboard_metrics():
         'CALLS IN PROGRESS': count_tasks(action='call', status='calling'),
         'CALLS COMPLETED': count_tasks(action='call', status='completed'),
     }
+
+
+def get_call_volume_by_day(days=14):
+    """Calls created per day for the last `days` days (days with no calls count as 0), split by outcome."""
+    today = datetime.date.today()
+    first_day = today - datetime.timedelta(days=days - 1)
+    start = datetime.datetime.combine(first_day, datetime.time.min)
+    rows = {first_day + datetime.timedelta(days=i): {'Total': 0, 'Completed': 0, 'Failed': 0}
+            for i in range(days)}
+    for t in tasks_collection.find({'action': 'call', 'created_at': {'$gte': start}},
+                                   {'created_at': 1, 'status': 1}):
+        day = t['created_at'].date()
+        if day in rows:
+            rows[day]['Total'] += 1
+            if t.get('status') == 'completed':
+                rows[day]['Completed'] += 1
+            elif t.get('status') == 'failed':
+                rows[day]['Failed'] += 1
+    return [{'date': day, **counts} for day, counts in rows.items()]
+
+
+def get_status_breakdown(action=None):
+    """{'pending': n, 'calling': n, 'completed': n, 'failed': n} - feeds the status bar chart."""
+    return {s: count_tasks(action=action, status=s) for s in ('pending', 'calling', 'completed', 'failed')}
