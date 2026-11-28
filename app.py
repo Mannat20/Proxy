@@ -9,7 +9,7 @@ from scheduler import start_scheduler
 def main():
     # save contacts in database
     # save_contacts()
-    st.set_page_config(page_title='Delegate AI', page_icon='🤖', layout='wide')
+    st.set_page_config(page_title='Proxy', page_icon='🤖', layout='wide')
 
     # starts the background scheduler so calls run automatically, no button needed
     start_scheduler()
