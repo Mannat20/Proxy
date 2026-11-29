@@ -1,12 +1,13 @@
 import streamlit as st
 from calleragent import execute_pending_calls
 from database import get_tasks
-
-from ui_theme import inject_theme,status_badge,priority_badge,priority_dot,action_icon
+from tts_utils import listen_button
+from ui_theme import inject_theme,status_badge,priority_badge,priority_dot,action_icon,page_header
 from scheduler import resume_auto_calls,pause_auto_calls,is_auto_calls_paused
 def page_calls():
     inject_theme()
-    st.title('Execute calls')
+    # st.title('Execute calls')
+    page_header('Execute Calls', 'Run, track and review your AI-placed calls in one place.', tag='Calls', chips=['Live status', 'Auto-retry', 'Transcripts'])
     auto_mode = st.toggle('Auto-execute calls in background', value=not is_auto_calls_paused())
 
     if auto_mode:
@@ -94,6 +95,7 @@ def page_calls():
 
             if task.get('call_summary'):
                 st.write(f"**Call Summary:** {task['call_summary']}")
+                listen_button(task['call_summary'], key=f"listen_{task.get('_id')}")
             # if task.get('transcript'):
             #     st.write('**Transcript:**')
             #     for turn in task['transcript']:
@@ -105,3 +107,4 @@ def page_calls():
             if task.get('call_transcript'):
                 st.write('**Transcript:**')
                 st.text(task['call_transcript'])
+                listen_button(task['call_transcript'], key=f"listen_tr_{task.get('_id')}")

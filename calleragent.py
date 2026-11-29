@@ -80,6 +80,13 @@ def _place_call(task):
             {'$set': {'status': 'failed', 'error': str(exc)}}
         )
         return f"Call Failed for {task['title']}. Error placing call: {exc}"
+        print("call response:", response)   # shows the real reason in the terminal
+    if not response.success or not response.conversation_id:
+        tasks_collection.update_one(
+            {'_id': task['_id']},
+            {'$set': {'status': 'failed', 'error': f'call not started: {response.message}'}}
+        )
+        return f"Call Failed for {task['title']}. {response.message}"
     tasks_collection.update_one(
         {'_id':task['_id']},
         {'$set':{'status':'calling',
@@ -164,9 +171,24 @@ def fetch_conversation_status():
         print('task:', task)
 
 
-        conversation = elevenlabs_client.conversational_ai.conversations.get(
-            conversation_id=task['conversation_id']
-        )
+        # conversation = elevenlabs_client.conversational_ai.conversations.get(
+        #     conversation_id=task['conversation_id']
+        # )
+        # result.append(conversation.status)
+        conversation_id = task.get('conversation_id')
+        if not conversation_id:
+            tasks_collection.update_one(
+                {'_id': task['_id']},
+                {'$set': {'status': 'failed', 'error': 'call never started (no conversation id)'}}
+            )
+            continue
+        try:
+            conversation = elevenlabs_client.conversational_ai.conversations.get(
+                conversation_id=conversation_id
+            )
+        except Exception as exc:
+            print(f"fetch failed for {task['title']}: {exc}")
+            continue
         result.append(conversation.status)
 
         if conversation.status == 'done':
@@ -217,7 +239,7 @@ def fetch_conversation_status():
                     'status':'completed' }):
 
        
-        result.append(f"Task Completed: {task['title']} - {task['description']} - Called {task['name']} at {task['called_at']}")
+        result.append(f"Task Completed: {task['title']} - {task['description']} - Called {task['name']} at {task.get('called_at', '-')}")
 
     return result if result else ["No completed calls yet."]
 
