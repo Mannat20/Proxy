@@ -1,13 +1,14 @@
 import streamlit as st
 from calleragent import fetch_conversation_status
-from ui_theme import inject_theme,metric_card_row,mode_badge
+from ui_theme import inject_theme,metric_card_row,mode_badge,page_header
 from database import get_dashboard_metrics,get_call_volume_by_day, get_status_breakdown
 from aiagent import agentic_save
 from scheduler import is_auto_calls_paused
 import pandas as pd 
 def page_dashboard():
     inject_theme()
-    st.title('Dashboard')
+    # st.title('Dashboard')
+    page_header('Dashboard', 'A live snapshot of your delegated tasks and calls.', tag='Overview')
     st.markdown(mode_badge(not is_auto_calls_paused()), unsafe_allow_html=True)
     st.caption('Change this from the Execute Calls page.')
     metrics = get_dashboard_metrics()
