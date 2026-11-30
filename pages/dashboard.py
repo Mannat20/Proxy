@@ -7,7 +7,6 @@ from scheduler import is_auto_calls_paused
 import pandas as pd 
 def page_dashboard():
     inject_theme()
-    # st.title('Dashboard')
     page_header('Dashboard', 'A live snapshot of your delegated tasks and calls.', tag='Overview')
     st.markdown(mode_badge(not is_auto_calls_paused()), unsafe_allow_html=True)
     st.caption('Change this from the Execute Calls page.')
@@ -61,8 +60,4 @@ def page_dashboard():
             st.markdown(result)
 
         st.session_state.dashboard_messages.append({'role': 'assistant', 'content': result})
-    # if st.button('Fetch Conversation Status'):
-    #     result = fetch_conversation_status()
     
-    #     for line in result:
-    #         st.write(line)

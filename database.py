@@ -35,10 +35,6 @@ class DBHelper:
         # result = self.collection.find()
         result = self.collection.find(condition)
         print('[DBHelper] Documents Retrieved. result is:', result)
-
-        # for document in result:
-        #     print(document)
-
         return result
 
     def update(self, condition=None, document_to_update=None):
@@ -146,44 +142,6 @@ def _date_range_for(date_filter):
 
     return None
 
-
-# def get_tasks(status=None, action=None, date_filter=None, name=None, date_field='created_at'):
-#     """Fetch tasks matching optional status / action / relative-date / contact-name filters."""
-#     query = {}
-
-#     if status and status != 'all':
-#         query['status'] = status
-
-#     if action and action != 'all':
-#         query['action'] = action
-
-#     if name:
-#         query['name'] = {'$regex': f'^{name.strip()}$', '$options': 'i'}
-
-#     date_range = _date_range_for(date_filter)
-#     if date_range:
-#         start, end = date_range
-#         query[date_field] = {'$gte': start, '$lt': end}
-
-#     return list(tasks_collection.find(query).sort('created_at', -1))
-
-
-# def count_tasks(status=None, action=None, date_filter=None, name=None, date_field='created_at'):
-#     query = {}
-
-#     if status and status != 'all':
-#         query['status'] = status
-#     if action and action != 'all':
-#         query['action'] = action
-#     if name:
-#         query['name'] = {'$regex': f'^{name.strip()}$', '$options': 'i'}
-
-#     date_range = _date_range_for(date_filter)
-#     if date_range:
-#         start, end = date_range
-#         query[date_field] = {'$gte': start, '$lt': end}
-
-#     return tasks_collection.count_documents(query)
 
 PRIORITY_RANK = {'high': 0, 'medium': 1, 'low': 2}
 VALID_PRIORITIES = set(PRIORITY_RANK)

@@ -14,45 +14,8 @@ def _due_now_query():
             {'$or': [{'next_retry_at': {'$exists': False}}, {'next_retry_at': None}, {'next_retry_at': {'$lte': now}}]},
         ],
     }
-# def execute_pending_calls():
-#     result=[]
-#     for task in tasks_collection.find(_due_now_query()):
-#         contact=contacts_collection.find_one({'name':task['name'].lower()})
-#         if not contact:
-#             tasks_collection.update_one(
-#                 {'_id':task['_id']},
-#                 {'$set':{'status':'failed','error':'contact not found'}}
-#             )
-#             result.append(f"Call Failed for {task['title']}. Contact Not Found {task['name']}")
-#             continue 
-#         else:
-#             try:
-#                 response=elevenlabs_client.conversational_ai.twilio.outbound_call(
-#                     agent_id=ELEVENLABS_AGENT_ID,
-#                     agent_phone_number_id=ELEVENLABS_PHONE_NUMBER_ID,
-#                     to_number=contact['phone'],
-#                     conversation_initiation_client_data={
-#                         'dynamic_variables':{
-#                             'contact_name':task['name'],
-#                             'task_summary':task['description']
-#                         }
-#                     }
-#                 )
-#             except Exception as exc:
-#                 tasks_collection.update_one(
-#                     {'_id': task['_id']},
-#                     {'$set': {'status': 'failed', 'error': str(exc)}}
-#                 )
-#                 result.append(f"Call Failed for {task['title']}. Error placing call: {exc}")
-#                 continue
-#             tasks_collection.update_one(
-#                     {'_id':task['_id']},
-#                     {'$set':{'status':'calling',
-#                              'called_at':datetime.datetime.now(),
-#                              'conversation_id':response.conversation_id}}
-#                 )
-#             result.append(f"Call Placed for {task['title']} to {task['name']}")
-#     return result if result else ["No Pending Calls"]
+
+
 def _place_call(task):
     """Dial one task now. Updates the task in Mongo and returns a status line."""
     contact=contacts_collection.find_one({'name':task['name'].lower()})
@@ -169,12 +132,6 @@ def fetch_conversation_status():
     for task in tasks_collection.find({'status':'calling', }):
 
         print('task:', task)
-
-
-        # conversation = elevenlabs_client.conversational_ai.conversations.get(
-        #     conversation_id=task['conversation_id']
-        # )
-        # result.append(conversation.status)
         conversation_id = task.get('conversation_id')
         if not conversation_id:
             tasks_collection.update_one(
@@ -211,12 +168,6 @@ def fetch_conversation_status():
                 )
                 result.append(f"Call permanently failed for {task['title']} after {attempts} attempts.")
             else:
-                # tasks_collection.update_one(
-                #     {'_id': task['_id']},
-                #     {'$set': {'status': 'pending', 'call_attempts': attempts}}
-                # )
-                # result.append(f"Call not completed for {task['title']} (attempt {attempts}) - will retry.")
-                
                 retry_at = datetime.datetime.now() + datetime.timedelta(minutes=RETRY_DELAY_MINUTES)
                 tasks_collection.update_one(
                     {'_id': task['_id']},
