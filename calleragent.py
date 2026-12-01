@@ -43,7 +43,7 @@ def _place_call(task):
             {'$set': {'status': 'failed', 'error': str(exc)}}
         )
         return f"Call Failed for {task['title']}. Error placing call: {exc}"
-        print("call response:", response)   # shows the real reason in the terminal
+        
     if not response.success or not response.conversation_id:
         tasks_collection.update_one(
             {'_id': task['_id']},

@@ -15,7 +15,7 @@ def page_dashboard():
 
     if st.button('Refresh numbers'):
         st.rerun()
-        st.subheader('Call activity')
+    st.subheader('Call activity')
     days = st.radio('Range', [7, 14, 30], index=1, horizontal=True,
                     format_func=lambda d: f'Last {d} days')
     chart_left, chart_right = st.columns([3, 2])

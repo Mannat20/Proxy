@@ -27,32 +27,32 @@ def page_tasks():
 
     # List all the previous messages stored in list
     for message in st.session_state.messages:
+        if message.get('heard'):
+            st.info(f"Heard: {message['content']}")
         with st.chat_message(message['role']):
             st.markdown(message['content'])
 
     # user_input = st.chat_input('Type Your Task here')
     typed_task = st.chat_input('Type Your Task here')
-    audio = st.audio_input('Or speak your task')
-
     user_input = typed_task
-    if not user_input and audio is not None:
-        audio_id = hashlib.md5(audio.getvalue()).hexdigest()
-        if st.session_state.get('last_audio_id') != audio_id:
-            st.session_state['last_audio_id'] = audio_id
-            with st.spinner('Listening...'):
-                user_input = transcribe_audio(openai_client, audio, LLM_MODEL)
-            st.info(f'Heard: {user_input}')
+    from_voice = False
+    if not user_input and st.session_state.get('pending_voice_task'):
+        user_input = st.session_state.pop('pending_voice_task')
+        from_voice = True
+        # st.info(f'Heard: {user_input}')
 
 
     if user_input:
 
         message = {
             'role': 'user',
-            'content': user_input
+            'content': user_input,
+            'heard': from_voice
         }
 
         st.session_state.messages.append(message)
-
+        if from_voice:
+            st.info(f'Heard: {user_input}')
         with st.chat_message(message['role']):
             st.markdown(message['content'])
 
@@ -75,3 +75,14 @@ def page_tasks():
                 typing_text += character
                 typing_placeholder.markdown(typing_text)
                 time.sleep(0.01)
+
+    if 'audio_key' not in st.session_state:
+        st.session_state['audio_key'] = 0
+
+    audio = st.audio_input('Or speak your next task', key=f"audio_{st.session_state['audio_key']}")
+
+    if audio is not None:
+        with st.spinner('Listening...'):
+            st.session_state['pending_voice_task'] = transcribe_audio(openai_client, audio, LLM_MODEL)
+        st.session_state['audio_key'] += 1
+        st.rerun()
