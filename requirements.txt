@@ -5,3 +5,4 @@ python-dotenv
 pymongo[srv]==3.12
 apscheduler
 dateparser
+gtts
