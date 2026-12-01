@@ -37,7 +37,7 @@ def page_dashboard():
         else:
             st.bar_chart(pd.DataFrame({'Tasks': breakdown}), height=280)
     st.divider()
-    st.subheader('Ask Delegate AI')
+    st.subheader('Ask Proxy')
 
     if 'dashboard_messages' not in st.session_state:
         st.session_state.dashboard_messages = []
